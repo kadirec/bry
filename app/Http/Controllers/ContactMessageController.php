@@ -81,7 +81,7 @@ class ContactMessageController extends Controller
 
         $title = $isPdf ? 'Bilgilerinizi Aldık' : 'Mesajınız İletildi';
         $body  = $isPdf
-            ? 'PDF gönderimi otomatik olarak sağlanacaktır.'
+            ? 'PDF dosyanız birkaç dakika içinde e-posta adresinize gönderilecektir. Gelen kutunuzda göremezseniz lütfen Spam ve Promosyonlar (Tanıtımlar) klasörlerini kontrol edin.'
             : 'Mesajınız iletildi. En kısa sürede dönüş yapacağız.';
 
         return redirect()

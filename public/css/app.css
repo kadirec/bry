@@ -4495,3 +4495,51 @@
 
 /* Footer yasal linkleri */
 .foot-base-links a { cursor: pointer; }
+
+.review-card-quote p.is-expanded {
+  display: block;
+  -webkit-line-clamp: unset;
+  overflow: visible;
+}
+.review-more {
+  margin-top: 10px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-family: var(--sans);
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--plum-deep);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.review-more:hover {
+  color: var(--plum);
+}
+.review-more[hidden] {
+  display: none;
+}
+
+.pdf-mail-note {
+  margin-top: 12px;
+  padding: 16px 18px;
+  border-radius: 10px;
+  background: #FFF6E0;
+  color: #6B4A00;
+  border: 1px solid #F2D58A;
+  font-size: 14.5px;
+  line-height: 1.6;
+  text-align: left;
+}
+.pdf-mail-note strong {
+  display: block;
+  margin-bottom: 4px;
+}
+.pdf-form-hint {
+  margin: 4px 0 0;
+  font-size: 13px;
+  line-height: 1.5;
+  opacity: .8;
+  text-align: left;
+}

@@ -247,3 +247,36 @@
     inp.addEventListener('blur',  apply);
   });
 })();
+
+(function () {
+  function setup(p) {
+    if (p.dataset.moreReady) return;
+    var btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'review-more';
+    btn.textContent = 'Devamını oku';
+    btn.hidden = true;
+    btn.addEventListener('click', function () {
+      var open = p.classList.toggle('is-expanded');
+      btn.textContent = open ? 'Daha az göster' : 'Devamını oku';
+      btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    });
+    btn.setAttribute('aria-expanded', 'false');
+    p.insertAdjacentElement('afterend', btn);
+    p.dataset.moreReady = '1';
+  }
+  function check() {
+    document.querySelectorAll('.review-card-quote p').forEach(function (p) {
+      setup(p);
+      var btn = p.nextElementSibling;
+      if (p.classList.contains('is-expanded') || !p.offsetParent) return;
+      btn.hidden = p.scrollHeight <= p.clientHeight + 2;
+    });
+  }
+  check();
+  window.addEventListener('load', check);
+  window.addEventListener('resize', check);
+  document.addEventListener('click', function (e) {
+    if (e.target.closest('.review-chip')) setTimeout(check, 30);
+  });
+})();

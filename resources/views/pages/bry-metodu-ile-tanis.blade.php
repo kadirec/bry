@@ -67,7 +67,10 @@
 
           @if(session('contact_status'))
             <div style="background:#E7F4EA; color:#1F5A2C; padding:16px 18px; border-radius:10px; text-align:left; margin-top:12px;">
-              <strong>✓ {{ session('contact_status_title', 'Bilgilerinizi Aldık') }}.</strong> PDF gönderimi otomatik olarak sağlanacaktır.
+              <strong>✓ {{ session('contact_status_title', 'Bilgilerinizi Aldık') }}.</strong> PDF dosyanız birkaç dakika içinde e-posta adresinize gönderilecektir.
+            </div>
+            <div class="pdf-mail-note">
+              <strong>E-postayı göremiyor musunuz?</strong> Lütfen <b>Gereksiz / Spam</b> ve <b>Promosyonlar (Tanıtımlar)</b> klasörlerinizi de kontrol edin. Gelen e-postayı "Spam değil" olarak işaretlerseniz sonraki e-postalarımız gelen kutunuza düşer. Formu tekrar doldurmanıza gerek yoktur.
             </div>
           @else
           <form class="pdf-form" method="POST" action="{{ route('contact-messages.store') }}">
@@ -99,6 +102,8 @@
                 @foreach($errors->all() as $err) <div>• {{ $err }}</div> @endforeach
               </div>
             @endif
+
+            <p class="pdf-form-hint">PDF e-posta ile gönderilir. Birkaç dakika içinde gelen kutunuzda göremezseniz <b>Spam</b> ve <b>Promosyonlar (Tanıtımlar)</b> klasörlerini kontrol edin.</p>
 
             <button type="submit" class="btn-arrow">Dijital PDF Al</button>
           </form>
