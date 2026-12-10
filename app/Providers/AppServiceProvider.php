@@ -47,6 +47,12 @@ class AppServiceProvider extends ServiceProvider
             } catch (\Throwable $e) {
                 $view->with('pageSeo', null);
             }
+
+            // Tüm public formlar için matematik captcha
+            $a = random_int(2, 9);
+            $b = random_int(2, 9);
+            session(['form_captcha' => (string) ($a + $b)]);
+            $view->with('formCaptchaQuestion', "$a + $b = ?");
         });
 
         // Anasayfa ve BRY Metodu Eğitimi sayfası için aktif testimonial'lar

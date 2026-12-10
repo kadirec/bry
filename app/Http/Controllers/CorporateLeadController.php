@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\CorporateLead;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
 
 class CorporateLeadController extends Controller
 {
@@ -17,12 +18,23 @@ class CorporateLeadController extends Controller
             'phone'       => ['required', 'string', 'max:32', 'regex:/^[0-9 +()\-]{7,}$/'],
             'program'     => ['nullable', 'string', 'max:160'],
             'kvkk'        => ['accepted'],
+            'captcha'     => ['required', 'string'],
             'website_url' => ['exclude'],
             '_form_token' => ['exclude'],
         ], [
-            'kvkk.accepted'  => 'Teklif gönderebilmek için KVKK aydınlatma metnini kabul etmeniz gerekir.',
-            'phone.regex'    => 'Geçerli bir telefon numarası giriniz.',
+            'kvkk.accepted'    => 'Teklif gönderebilmek için KVKK aydınlatma metnini kabul etmeniz gerekir.',
+            'phone.regex'      => 'Geçerli bir telefon numarası giriniz.',
+            'captcha.required' => 'Güvenlik sorusunu cevaplayınız.',
         ]);
+
+        // Captcha doğrulama
+        $expected = (string) $request->session()->get('form_captcha');
+        if ($expected === '' || trim($data['captcha']) !== $expected) {
+            throw ValidationException::withMessages([
+                'captcha' => 'Güvenlik sorusunun cevabı hatalı. Lütfen tekrar deneyin.',
+            ]);
+        }
+        $request->session()->forget('form_captcha');
 
         CorporateLead::create([
             'name'          => $data['name'],

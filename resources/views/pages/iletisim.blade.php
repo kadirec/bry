@@ -143,6 +143,8 @@
               <textarea id="cf-message" name="message" placeholder="Mesajınızı buraya yazın…" required>{{ old('message') }}</textarea>
             </div>
 
+            @include('partials.captcha-field', ['formId' => 'iletisim'])
+
             <label class="kvkk-check">
               <input type="checkbox" name="kvkk" value="1" required />
               <span><a href="#" data-open-modal="kvkk-modal" style="color: var(--plum-deep); text-decoration: underline;">KVKK aydınlatma metnini</a> okudum, kişisel verilerimin işlenmesine onay veriyorum.</span>

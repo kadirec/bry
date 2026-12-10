@@ -85,6 +85,8 @@
               <input type="tel" name="phone" placeholder="0555 123 45 67" aria-label="Telefon" value="{{ old('phone') }}" inputmode="tel" maxlength="14" pattern="0[0-9]{3} [0-9]{3} [0-9]{2} [0-9]{2}" required />
             </div>
             <input type="email" name="email" placeholder="E-posta Adresiniz" aria-label="E-posta adresiniz" value="{{ old('email') }}" required />
+            @include('partials.captcha-field', ['formId' => 'pdf'])
+
             <label class="pdf-kvkk">
               <input type="checkbox" name="kvkk" value="1" required />
               <span><a href="#" data-open-modal="kvkk-modal">KVKK aydınlatma metnini</a> okudum ve kabul ediyorum.</span>

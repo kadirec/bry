@@ -51,12 +51,23 @@ class ContactMessageController extends Controller
             'kvkk'           => ['accepted'],
             'consent_email'  => ['nullable'],
             'consent_sms'    => ['nullable'],
+            'captcha'        => ['required', 'string'],
             'website_url'    => ['exclude'],
             '_form_token'    => ['exclude'],
         ], [
-            'kvkk.accepted' => 'Mesajı gönderebilmek için KVKK aydınlatma metnini kabul etmeniz gerekir.',
-            'phone.regex'   => 'Geçerli bir telefon numarası giriniz.',
+            'kvkk.accepted'    => 'Mesajı gönderebilmek için KVKK aydınlatma metnini kabul etmeniz gerekir.',
+            'phone.regex'      => 'Geçerli bir telefon numarası giriniz.',
+            'captcha.required' => 'Güvenlik sorusunu cevaplayınız.',
         ]);
+
+        // Captcha doğrulama
+        $expected = (string) $request->session()->get('form_captcha');
+        if ($expected === '' || trim($data['captcha']) !== $expected) {
+            throw \Illuminate\Validation\ValidationException::withMessages([
+                'captcha' => 'Güvenlik sorusunun cevabı hatalı. Lütfen tekrar deneyin.',
+            ]);
+        }
+        $request->session()->forget('form_captcha');
 
         $sourceUrl = $data['source_url'] ?? (string) $request->headers->get('referer');
 

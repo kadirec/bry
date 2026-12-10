@@ -75,6 +75,8 @@
         </select>
       </div>
 
+      @include('partials.captcha-field', ['formId' => 'cta'])
+
       <label class="kvkk-check">
         <input type="checkbox" name="kvkk" value="1" required />
         <span><a href="#" data-open-modal="kvkk-modal" style="color: var(--gold); text-decoration: underline;">KVKK aydınlatma metnini</a> okudum, kişisel verilerimin işlenmesine onay veriyorum.</span>
