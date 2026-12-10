@@ -62,12 +62,12 @@ class ContactMessageController extends Controller
 
         // Captcha doğrulama
         $expected = (string) $request->session()->get('form_captcha');
+        $request->session()->forget(['form_captcha', 'form_captcha_q']);
         if ($expected === '' || trim($data['captcha']) !== $expected) {
             throw \Illuminate\Validation\ValidationException::withMessages([
                 'captcha' => 'Güvenlik sorusunun cevabı hatalı. Lütfen tekrar deneyin.',
             ]);
         }
-        $request->session()->forget('form_captcha');
 
         $sourceUrl = $data['source_url'] ?? (string) $request->headers->get('referer');
 
