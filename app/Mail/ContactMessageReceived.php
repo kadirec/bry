@@ -30,7 +30,7 @@ class ContactMessageReceived extends Mailable
             from: new Address($fromAddress, $fromName),
             replyTo: $replyTo ? [new Address($replyTo, $fromName)] : [],
             to: [new Address($this->contact->email, $this->contact->name)],
-            subject: 'Mesajınızı aldık — ' . ($settings['site_name'] ?? 'Bilinçli Ritmik Yaşam'),
+            subject: 'BRY — Formunuz Bize Ulaştı',
         );
     }
 
