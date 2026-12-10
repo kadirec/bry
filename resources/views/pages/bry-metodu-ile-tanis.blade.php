@@ -75,6 +75,7 @@
           @else
           <form class="pdf-form" method="POST" action="{{ route('contact-messages.store') }}">
             @csrf
+            @include('partials.antispam-fields', ['formId' => 'pdf'])
             <input type="hidden" name="source_url" value="{{ request()->fullUrl() }}">
             <input type="hidden" name="source_label" value="BRY Metoduyla Tanış (PDF)">
             <input type="hidden" name="subject" value="Bilincinle Tanış PDF talebi">

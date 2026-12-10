@@ -46,6 +46,7 @@
     @else
     <form class="news-form" method="POST" action="{{ route('contact-messages.store') }}">
       @csrf
+      @include('partials.antispam-fields', ['formId' => 'cta'])
       <input type="hidden" name="source_url" value="{{ $contactSourceUrl }}">
       @if($contactSourceLabel)
         <input type="hidden" name="source_label" value="{{ $contactSourceLabel }}">

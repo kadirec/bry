@@ -49,10 +49,12 @@ Route::get('/media/{file}', function (string $file) {
 
 // Kurumsal teklif formu (public POST)
 Route::post('/kurumsal-teklif', [\App\Http\Controllers\CorporateLeadController::class, 'store'])
+    ->middleware(['antispam', 'throttle:5,1'])
     ->name('corporate.leads.store');
 
 // İletişim formu (public POST) — anasayfa, alt sayfalar, /iletisim
 Route::post('/iletisim-gonder', [\App\Http\Controllers\ContactMessageController::class, 'store'])
+    ->middleware(['antispam', 'throttle:5,1'])
     ->name('contact-messages.store');
 
 // "Bilincinle Tanış" PDF — tokenlı indirme (indirme sayısını admin panelde raporlamak için)
@@ -62,6 +64,7 @@ Route::get('/pdf/{token}', [\App\Http\Controllers\ContactMessageController::clas
 
 // Eğitim değerlendirmeleri (public POST)
 Route::post('/degerlendirme-gonder', [\App\Http\Controllers\ProductReviewController::class, 'store'])
+    ->middleware(['antispam', 'throttle:5,1'])
     ->name('product-reviews.store');
 
 // ─── Admin panel ──────────────────────────────────────────────────────────────

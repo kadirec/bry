@@ -51,6 +51,8 @@ class ContactMessageController extends Controller
             'kvkk'           => ['accepted'],
             'consent_email'  => ['nullable'],
             'consent_sms'    => ['nullable'],
+            'website_url'    => ['exclude'],
+            '_form_token'    => ['exclude'],
         ], [
             'kvkk.accepted' => 'Mesajı gönderebilmek için KVKK aydınlatma metnini kabul etmeniz gerekir.',
             'phone.regex'   => 'Geçerli bir telefon numarası giriniz.',

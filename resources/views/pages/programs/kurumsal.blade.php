@@ -241,6 +241,7 @@
       @else
       <form class="news-form" method="POST" action="{{ route('corporate.leads.store') }}">
         @csrf
+        @include('partials.antispam-fields', ['formId' => 'kurumsal'])
         <label>Kurumsal iletişim</label>
         <div class="news-row">
           <input type="text" name="name" placeholder="Ad Soyad" value="{{ old('name') }}" required />

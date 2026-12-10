@@ -442,6 +442,7 @@
 
         <form method="POST" action="{{ route('product-reviews.store') }}" class="review-form" novalidate>
           @csrf
+          @include('partials.antispam-fields', ['formId' => 'review'])
 
           <div class="rf-field">
             <label for="rf-product">Kategori</label>

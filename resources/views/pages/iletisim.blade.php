@@ -103,6 +103,7 @@
 
           <form class="contact-form" method="POST" action="{{ route('contact-messages.store') }}">
             @csrf
+            @include('partials.antispam-fields', ['formId' => 'iletisim'])
             <input type="hidden" name="source_url" value="{{ request()->fullUrl() }}">
             <input type="hidden" name="source_label" value="İletişim Sayfası">
 

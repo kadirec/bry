@@ -3,6 +3,7 @@
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
+use Illuminate\Http\Exceptions\ThrottleRequestsException;
 use Illuminate\Http\Request;
 
 return Application::configure(basePath: dirname(__DIR__))
@@ -15,11 +16,18 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->trustProxies(at: '*');
         $middleware->prepend(\App\Http\Middleware\HandleDatabaseRedirects::class);
         $middleware->alias([
-            'admin' => \App\Http\Middleware\AdminOnly::class,
+            'admin'     => \App\Http\Middleware\AdminOnly::class,
+            'antispam'  => \App\Http\Middleware\AntiSpam::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*'),
         );
+
+        $exceptions->renderable(function (ThrottleRequestsException $e, Request $request) {
+            return back()
+                ->withInput()
+                ->withErrors(['_spam' => 'Çok fazla form gönderimi yapıldı. Lütfen bir dakika bekleyip tekrar deneyin.']);
+        });
     })->create();

@@ -18,6 +18,8 @@ class ProductReviewController extends Controller
             'message'      => ['required', 'string', 'min:8', 'max:2000'],
             'captcha'      => ['required', 'string'],
             'kvkk'         => ['accepted'],
+            'website_url'  => ['exclude'],
+            '_form_token'  => ['exclude'],
         ], [
             'product_slug.required' => 'Lütfen bir kategori seçin.',
             'product_slug.in'       => 'Lütfen geçerli bir kategori seçin.',
