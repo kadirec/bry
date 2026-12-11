@@ -4,6 +4,9 @@ namespace App\Http\Middleware;
 
 use Closure;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Symfony\Component\HttpFoundation\Response;
 
 class AntiSpam
@@ -12,7 +15,8 @@ class AntiSpam
     {
         // 1) Honeypot: bu alan görünmez, insanlar doldurmaz — botlar doldurur
         if ($request->filled('website_url')) {
-            return back()->with('contact_status', 'Mesajınız iletildi.');
+            Log::info('AntiSpam: honeypot tetiklendi', ['ip' => $request->ip()]);
+            return $this->silentSuccess();
         }
 
         // 2) Zaman damgası: form en az 3 saniyede doldurulmalı
@@ -23,7 +27,16 @@ class AntiSpam
                 ->withErrors(['_spam' => 'Form çok hızlı gönderildi. Lütfen tekrar deneyin.']);
         }
 
-        // 3) İçerik bazlı spam tespiti — name veya message içinde spam varsa sessizce engelle
+        // 3) Cloudflare Turnstile doğrulama
+        $turnstileResponse = $request->input('cf-turnstile-response');
+        if (! $turnstileResponse || ! $this->verifyTurnstile($turnstileResponse, $request->ip())) {
+            Log::info('AntiSpam: Turnstile doğrulama başarısız', ['ip' => $request->ip()]);
+            return back()
+                ->withInput()
+                ->withErrors(['cf-turnstile-response' => 'Güvenlik doğrulaması başarısız. Lütfen tekrar deneyin.']);
+        }
+
+        // 4) İçerik bazlı spam tespiti
         $fieldsToCheck = implode(' ', array_filter([
             $request->input('name', ''),
             $request->input('message', ''),
@@ -31,22 +44,73 @@ class AntiSpam
         ]));
 
         if ($this->looksLikeSpam($fieldsToCheck)) {
-            return back()->with('contact_status', 'Mesajınız iletildi.');
+            Log::info('AntiSpam: içerik spam tespit edildi', ['ip' => $request->ip()]);
+            return $this->silentSuccess();
         }
 
-        // 4) E-posta alan adı MX kaydı kontrolü — sahte domainleri engelle
+        // 5) E-posta alan adı doğrulama
         $email = $request->input('email', '');
         if ($email && ! $this->hasValidMailDomain($email)) {
-            return back()->with('contact_status', 'Mesajınız iletildi.');
+            Log::info('AntiSpam: geçersiz mail domain', ['ip' => $request->ip(), 'email' => $email]);
+            return $this->silentSuccess();
+        }
+
+        // 6) IP bazlı günlük limit — aynı IP'den günde en fazla 5 form
+        $ip = $request->ip();
+        $ipKey = 'antispam:ip:' . md5($ip) . ':' . now()->format('Y-m-d');
+        $ipCount = (int) Cache::get($ipKey, 0);
+        if ($ipCount >= 5) {
+            Log::info('AntiSpam: IP günlük limit aşıldı', ['ip' => $ip]);
+            return $this->silentSuccess();
+        }
+        Cache::put($ipKey, $ipCount + 1, now()->endOfDay());
+
+        // 7) Aynı e-posta günlük limit — aynı e-posta max 2 mesaj/gün
+        if ($email) {
+            $emailKey = 'antispam:email:' . md5(strtolower($email)) . ':' . now()->format('Y-m-d');
+            $emailCount = (int) Cache::get($emailKey, 0);
+            if ($emailCount >= 2) {
+                Log::info('AntiSpam: email günlük limit aşıldı', ['email' => $email]);
+                return $this->silentSuccess();
+            }
+            Cache::put($emailKey, $emailCount + 1, now()->endOfDay());
+        }
+
+        // 8) İsim doğrulama — sadece harf ve boşluk (Türkçe karakterler dahil)
+        $name = $request->input('name', '');
+        if ($name && ! preg_match('/^[\p{L}\s.\'-]{2,}$/u', $name)) {
+            Log::info('AntiSpam: geçersiz isim formatı', ['ip' => $ip, 'name' => $name]);
+            return $this->silentSuccess();
         }
 
         return $next($request);
     }
 
+    protected function verifyTurnstile(string $token, ?string $ip): bool
+    {
+        $secret = config('services.turnstile.secret_key');
+        if (! $secret) {
+            return true; // Key tanımlı değilse geçir (local dev)
+        }
+
+        try {
+            $response = Http::asForm()->post('https://challenges.cloudflare.com/turnstile/v0/siteverify', [
+                'secret'   => $secret,
+                'response' => $token,
+                'remoteip' => $ip,
+            ]);
+
+            return $response->successful() && $response->json('success') === true;
+        } catch (\Throwable $e) {
+            Log::warning('Turnstile API hatası', ['error' => $e->getMessage()]);
+            return true; // API erişilemezse kullanıcıyı engelleme
+        }
+    }
+
     protected function looksLikeSpam(string $text): bool
     {
         // URL içeren isim/mesaj
-        if (preg_match('/(https?:\/\/|www\.)/i', $text)) {
+        if (preg_match('/(https?:\/\/|www\.|\.com\/|\.net\/|\.org\/|bit\.ly|tinyurl)/i', $text)) {
             return true;
         }
 
@@ -60,9 +124,20 @@ class AntiSpam
             '/hurry\s*up/i',
             '/claim\s*your/i',
             '/get\s*your.*bonus/i',
-            '/casino|poker|betting|lottery/i',
-            '/\b(viagra|cialis|pharmacy)\b/i',
-            '/cryptocurrency|bitcoin|crypto\s*wallet/i',
+            '/casino|poker|betting|lottery|slot\s*machine/i',
+            '/\b(viagra|cialis|pharmacy|pills)\b/i',
+            '/cryptocurrency|bitcoin|crypto\s*wallet|ethereum|nft/i',
+            '/\b(seo|backlink|ranking|traffic)\s+(service|offer|package)/i',
+            '/\b(cheap|discount|free)\s+(offer|deal|price)/i',
+            '/make\s*money\s*(fast|online|now)/i',
+            '/work\s*from\s*home/i',
+            '/\b(loan|credit|mortgage)\s*(offer|approval|rate)/i',
+            '/\b(weight\s*loss|diet\s*pill|slim)/i',
+            '/\bunsubscribe\b/i',
+            '/\b(dear\s+(sir|madam|friend|customer))/i',
+            '/\b(investment|opportunity)\s+(of\s+a\s+lifetime|guaranteed)/i',
+            '/\b(congratulations|winner|selected|lucky)\b.*\b(prize|reward|won)\b/i',
+            '/\b(whatsapp|telegram|signal)\s*[\+:]?\s*\+?\d{5,}/i',
         ];
 
         foreach ($spamPatterns as $pattern) {
@@ -76,6 +151,12 @@ class AntiSpam
             return true;
         }
 
+        // Tamamen büyük harf (10+ karakter uzunluğundaki metinlerde)
+        $stripped = preg_replace('/\s+/', '', $text);
+        if (mb_strlen($stripped) > 10 && $stripped === mb_strtoupper($stripped) && preg_match('/[A-Z]/', $stripped)) {
+            return true;
+        }
+
         return false;
     }
 
@@ -86,13 +167,37 @@ class AntiSpam
             return false;
         }
 
+        $domain = strtolower($domain);
+
         // Bilinen disposable e-posta domainleri
-        $disposable = ['1win.xyz', 'guerrillamail.com', 'tempmail.com', 'throwaway.email', 'yopmail.com', 'mailinator.com', 'trashmail.com'];
-        if (in_array(strtolower($domain), $disposable, true)) {
+        $disposable = [
+            '1win.xyz', 'guerrillamail.com', 'tempmail.com', 'throwaway.email',
+            'yopmail.com', 'mailinator.com', 'trashmail.com', 'sharklasers.com',
+            'guerrillamailblock.com', 'grr.la', 'dispostable.com', 'maildrop.cc',
+            'mailnesia.com', 'mintemail.com', 'temp-mail.org', 'fakeinbox.com',
+            'emailondeck.com', 'tempail.com', 'binkmail.com', 'safetymail.info',
+            'filzmail.com', 'trashmail.me', 'trashmail.net', 'harakirimail.com',
+            'crazymailing.com', 'mailcatch.com', 'mfsa.info', 'mfsa.ru',
+            'inboxbear.com', 'spamgourmet.com', 'nospam.ze.tc', 'mailexpire.com',
+            'tempinbox.com', 'discard.email', 'discardmail.com', 'discardmail.de',
+            'emailfake.com', 'emkei.cz', 'getairmail.com', 'guerrillamail.de',
+            'guerrillamail.info', 'guerrillamail.net', 'guerrillamail.org',
+            'mailforspam.com', 'mytemp.email', 'throwam.com', 'trash-mail.com',
+            'yopmail.fr', 'yopmail.net', 'cool.fr.nf', 'jetable.fr.nf',
+            'courriel.fr.nf', 'moncourrier.fr.nf', 'speed.1s.fr',
+            'zetmail.com', 'byom.de', 'mohmal.com',
+        ];
+
+        if (in_array($domain, $disposable, true)) {
             return false;
         }
 
         // MX kaydı kontrolü — geçersiz domain
         return checkdnsrr($domain, 'MX') || checkdnsrr($domain, 'A');
+    }
+
+    protected function silentSuccess(): Response
+    {
+        return back()->with('contact_status', 'Mesajınız iletildi.');
     }
 }

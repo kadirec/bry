@@ -1,6 +1,6 @@
 @php
   /** @var \Illuminate\Support\Collection $productReviews */
-  /** @var string $captchaQuestion */
+  /** @var \Illuminate\Support\Collection $productReviews */
   $reviewsTitle       = $reviewsTitle       ?? 'Katılımcı <em>Deneyimleri ve Yorumları</em>';
   $reviewsIntro       = $reviewsIntro       ?? 'Bu dönüşümü yaşayan diğer katılımcıların deneyimlerini aşağıda inceleyebilirsiniz.';
   $reviewsSectionId   = $reviewsSectionId   ?? 'degerlendir';
@@ -115,11 +115,11 @@
           @error('message') <small class="rf-error">{{ $message }}</small> @enderror
         </div>
 
+        @include('partials.antispam-fields', ['formId' => 'review'])
+
         <div class="rf-row">
           <div class="rf-field">
-            <label for="rf-captcha">Güvenlik Sorusu — <strong>{{ $captchaQuestion }}</strong></label>
-            <input id="rf-captcha" type="text" name="captcha" autocomplete="off" inputmode="numeric" maxlength="3" required>
-            @error('captcha') <small class="rf-error">{{ $message }}</small> @enderror
+            @include('partials.captcha-field', ['formId' => 'review'])
           </div>
           <div class="rf-field rf-kvkk-cell">
             <label class="rf-kvkk-label" for="rf-kvkk">

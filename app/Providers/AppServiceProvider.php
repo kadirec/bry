@@ -99,18 +99,10 @@ class AppServiceProvider extends ServiceProvider
                 $reviews = collect();
             }
 
-            // Basit oturum-temelli matematik captcha
-            $a = random_int(2, 9);
-            $b = random_int(2, 9);
-            session(['review_captcha' => (string) ($a + $b)]);
-
-            $view->with([
-                'productReviews'   => $reviews,
-                'captchaQuestion'  => "$a + $b = ?",
-            ]);
+            $view->with('productReviews', $reviews);
         });
 
-        // BRY Metodu Eğitimi & BRY ile Dönüşen Hayatlar — sadece "Genel Değerlendirme" yorumları + captcha
+        // BRY Metodu Eğitimi & BRY ile Dönüşen Hayatlar — sadece "Genel Değerlendirme" yorumları
         View::composer([
             'pages.programs.bry-methodu-egitimi',
             'pages.deneyimler.donusen-hayatlar',
@@ -124,14 +116,7 @@ class AppServiceProvider extends ServiceProvider
                 $reviews = collect();
             }
 
-            $a = random_int(2, 9);
-            $b = random_int(2, 9);
-            session(['review_captcha' => (string) ($a + $b)]);
-
-            $view->with([
-                'productReviews'   => $reviews,
-                'captchaQuestion'  => "$a + $b = ?",
-            ]);
+            $view->with('productReviews', $reviews);
         });
     }
 }

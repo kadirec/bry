@@ -6,7 +6,6 @@ use App\Models\ProductReview;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
-use Illuminate\Validation\ValidationException;
 
 class ProductReviewController extends Controller
 {
@@ -16,7 +15,6 @@ class ProductReviewController extends Controller
             'product_slug' => ['required', Rule::in(array_keys(ProductReview::PRODUCTS))],
             'name'         => ['required', 'string', 'max:120'],
             'message'      => ['required', 'string', 'min:8', 'max:2000'],
-            'captcha'      => ['required', 'string'],
             'kvkk'         => ['accepted'],
             'website_url'  => ['exclude'],
             '_form_token'  => ['exclude'],
@@ -25,14 +23,6 @@ class ProductReviewController extends Controller
             'product_slug.in'       => 'Lütfen geçerli bir kategori seçin.',
             'kvkk.accepted'         => 'Değerlendirme gönderebilmek için KVKK aydınlatma metnini kabul etmeniz gerekir.',
         ]);
-
-        $expected = (string) $request->session()->get('review_captcha');
-        if ($expected === '' || trim($data['captcha']) !== $expected) {
-            throw ValidationException::withMessages([
-                'captcha' => 'Güvenlik sorusunun cevabı hatalı. Lütfen tekrar deneyin.',
-            ]);
-        }
-        $request->session()->forget('review_captcha');
 
         ProductReview::create([
             'product_slug'  => $data['product_slug'],

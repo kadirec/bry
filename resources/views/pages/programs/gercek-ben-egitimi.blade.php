@@ -467,11 +467,11 @@
             @error('message') <small class="rf-error">{{ $message }}</small> @enderror
           </div>
 
+          @include('partials.antispam-fields', ['formId' => 'review-gb'])
+
           <div class="rf-row">
             <div class="rf-field">
-              <label for="rf-captcha">Güvenlik Sorusu — <strong>{{ $captchaQuestion }}</strong></label>
-              <input id="rf-captcha" type="text" name="captcha" autocomplete="off" inputmode="numeric" maxlength="3" required>
-              @error('captcha') <small class="rf-error">{{ $message }}</small> @enderror
+              @include('partials.captcha-field', ['formId' => 'review-gb'])
             </div>
             <div class="rf-field rf-kvkk-cell">
               <label class="rf-kvkk-label" for="rf-kvkk">

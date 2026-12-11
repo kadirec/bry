@@ -53,6 +53,9 @@ src="https://www.facebook.com/tr?id=502132873916805&ev=PageView&noscript=1"
 
 <link rel="stylesheet" href="{{ asset('css/app.css') }}?v={{ @filemtime(public_path('css/app.css')) ?: '1' }}">
 
+{{-- Cloudflare Turnstile --}}
+<script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
+
 @stack('head')
 </head>
 <body class="@yield('body-class')">
