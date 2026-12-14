@@ -79,12 +79,16 @@ class ContactMessageController extends Controller
             'pdf_token'     => $isPdf ? Str::random(48) : null,
         ]);
 
-        $this->sendAcknowledgement($message);
+        // Otomatik mail gönderimi kapatıldı — bounce spam'ı önlemek için.
+        // Mail admin panelden elle tetiklenir, burada sadece log + pending olarak kalır.
+        Log::info('Yeni iletişim formu kaydedildi', [
+            'id'    => $message->id,
+            'email' => $message->email,
+            'isPdf' => $isPdf,
+        ]);
 
         $title = $isPdf ? 'Bilgilerinizi Aldık' : 'Mesajınız İletildi';
-        $body  = $isPdf
-            ? 'PDF dosyanız birkaç dakika içinde e-posta adresinize gönderilecektir. Gelen kutunuzda göremezseniz lütfen Spam ve Promosyonlar (Tanıtımlar) klasörlerini kontrol edin.'
-            : 'Mesajınız iletildi. En kısa sürede dönüş yapacağız.';
+        $body  = 'Mesajınız iletildi. En kısa sürede dönüş yapacağız.';
 
         return redirect()
             ->to(($sourceUrl ?: url('/')) . '#contact-cta-h')
