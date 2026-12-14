@@ -79,16 +79,12 @@ class ContactMessageController extends Controller
             'pdf_token'     => $isPdf ? Str::random(48) : null,
         ]);
 
-        // Otomatik mail gönderimi kapatıldı — bounce spam'ı önlemek için.
-        // Mail admin panelden elle tetiklenir, burada sadece log + pending olarak kalır.
-        Log::info('Yeni iletişim formu kaydedildi', [
-            'id'    => $message->id,
-            'email' => $message->email,
-            'isPdf' => $isPdf,
-        ]);
+        $this->sendAcknowledgement($message);
 
         $title = $isPdf ? 'Bilgilerinizi Aldık' : 'Mesajınız İletildi';
-        $body  = 'Mesajınız iletildi. En kısa sürede dönüş yapacağız.';
+        $body  = $isPdf
+            ? 'PDF dosyanız birkaç dakika içinde e-posta adresinize gönderilecektir. Gelen kutunuzda göremezseniz lütfen Spam ve Promosyonlar (Tanıtımlar) klasörlerini kontrol edin.'
+            : 'Mesajınız iletildi. En kısa sürede dönüş yapacağız.';
 
         return redirect()
             ->to(($sourceUrl ?: url('/')) . '#contact-cta-h')
@@ -123,6 +119,17 @@ class ContactMessageController extends Controller
         try {
             $this->applyMailConfig($settings);
             $mailable = $this->mailableFor($message);
+
+            // Return-Path'i noreply adresine yönlendir — bounce bildirimleri
+            // ana mail kutusuna düşmez, sessizce kaybolur.
+            $fromAddress = $settings['mail_from_address'];
+            $domain = substr(strrchr($fromAddress, '@'), 1);
+            if ($domain) {
+                $mailable->withSymfonyMessage(function (\Symfony\Component\Mime\Email $msg) use ($domain) {
+                    $msg->returnPath('noreply@' . $domain);
+                });
+            }
+
             Mail::to($message->email, $message->name)->send($mailable);
 
             $message->update([
