@@ -19,9 +19,9 @@ class AntiSpam
             return $this->silentSuccess();
         }
 
-        // 2) Zaman damgası: form en az 3 saniyede doldurulmalı
+        // 2) Zaman damgası: form en az 5 saniyede doldurulmalı
         $formLoadedAt = (int) $request->input('_form_token', 0);
-        if ($formLoadedAt > 0 && (time() - $formLoadedAt) < 3) {
+        if ($formLoadedAt > 0 && (time() - $formLoadedAt) < 5) {
             return back()
                 ->withInput()
                 ->withErrors(['_spam' => 'Form çok hızlı gönderildi. Lütfen tekrar deneyin.']);
@@ -55,15 +55,30 @@ class AntiSpam
             return $this->silentSuccess();
         }
 
-        // 6) IP bazlı günlük limit — aynı IP'den günde en fazla 5 form
+        // 5b) Şüpheli e-posta pattern tespiti (rastgele karakter dizileri)
+        if ($email && $this->looksLikeSuspiciousEmail($email)) {
+            Log::info('AntiSpam: şüpheli email pattern', ['ip' => $request->ip(), 'email' => $email]);
+            return $this->silentSuccess();
+        }
+
+        // 6) IP bazlı günlük limit — aynı IP'den günde en fazla 3 form
         $ip = $request->ip();
         $ipKey = 'antispam:ip:' . md5($ip) . ':' . now()->format('Y-m-d');
         $ipCount = (int) Cache::get($ipKey, 0);
-        if ($ipCount >= 5) {
+        if ($ipCount >= 3) {
             Log::info('AntiSpam: IP günlük limit aşıldı', ['ip' => $ip]);
             return $this->silentSuccess();
         }
         Cache::put($ipKey, $ipCount + 1, now()->endOfDay());
+
+        // 6b) Saatlik global limit — tüm IP'ler toplamda saatte en fazla 20 form
+        $hourKey = 'antispam:global:' . now()->format('Y-m-d-H');
+        $hourCount = (int) Cache::get($hourKey, 0);
+        if ($hourCount >= 20) {
+            Log::warning('AntiSpam: saatlik global limit aşıldı', ['count' => $hourCount]);
+            return $this->silentSuccess();
+        }
+        Cache::put($hourKey, $hourCount + 1, now()->addHour());
 
         // 7) Aynı e-posta günlük limit — aynı e-posta max 2 mesaj/gün
         if ($email) {
@@ -74,6 +89,18 @@ class AntiSpam
                 return $this->silentSuccess();
             }
             Cache::put($emailKey, $emailCount + 1, now()->endOfDay());
+        }
+
+        // 7b) Telefon bazlı günlük limit — aynı telefon max 2 mesaj/gün
+        $phone = preg_replace('/\D/', '', $request->input('phone', ''));
+        if ($phone) {
+            $phoneKey = 'antispam:phone:' . md5($phone) . ':' . now()->format('Y-m-d');
+            $phoneCount = (int) Cache::get($phoneKey, 0);
+            if ($phoneCount >= 2) {
+                Log::info('AntiSpam: telefon günlük limit aşıldı', ['ip' => $ip]);
+                return $this->silentSuccess();
+            }
+            Cache::put($phoneKey, $phoneCount + 1, now()->endOfDay());
         }
 
         // 8) İsim doğrulama — sadece harf ve boşluk (Türkçe karakterler dahil)
@@ -90,11 +117,11 @@ class AntiSpam
     {
         $secret = config('services.turnstile.secret_key');
         if (! $secret) {
-            return true; // Key tanımlı değilse geçir (local dev)
+            return app()->environment('local', 'testing');
         }
 
         try {
-            $response = Http::asForm()->post('https://challenges.cloudflare.com/turnstile/v0/siteverify', [
+            $response = Http::timeout(5)->asForm()->post('https://challenges.cloudflare.com/turnstile/v0/siteverify', [
                 'secret'   => $secret,
                 'response' => $token,
                 'remoteip' => $ip,
@@ -103,7 +130,7 @@ class AntiSpam
             return $response->successful() && $response->json('success') === true;
         } catch (\Throwable $e) {
             Log::warning('Turnstile API hatası', ['error' => $e->getMessage()]);
-            return true; // API erişilemezse kullanıcıyı engelleme
+            return false; // API erişilemezse formu reddet — spam'a kapı açmamak için
         }
     }
 
@@ -194,6 +221,48 @@ class AntiSpam
 
         // MX kaydı kontrolü — geçersiz domain
         return checkdnsrr($domain, 'MX') || checkdnsrr($domain, 'A');
+    }
+
+    protected function looksLikeSuspiciousEmail(string $email): bool
+    {
+        $local = strtolower(explode('@', $email)[0] ?? '');
+        if (! $local) {
+            return false;
+        }
+
+        // Çok uzun local part (>40 karakter)
+        if (strlen($local) > 40) {
+            return true;
+        }
+
+        // Rastgele karakter dizisi tespiti: harf+rakam karışımı ve çok az sesli harf
+        // Örn: r01234794, xk8m2nq9, a1b2c3d4e5
+        $alphaOnly = preg_replace('/[^a-z]/', '', $local);
+        $digitOnly = preg_replace('/[^0-9]/', '', $local);
+
+        // Hem harf hem rakam var ve rakam oranı yüksek (>%50) ve local 6+ karakter
+        if (strlen($local) >= 6 && strlen($digitOnly) > 0 && strlen($alphaOnly) > 0) {
+            $digitRatio = strlen($digitOnly) / strlen($local);
+            if ($digitRatio > 0.5) {
+                return true;
+            }
+        }
+
+        // Peş peşe 5+ rakam (spam pattern)
+        if (preg_match('/\d{5,}/', $local)) {
+            return true;
+        }
+
+        // Sesli harf oranı çok düşük (rastgele harf dizisi): en az 8 harf olmalı
+        if (strlen($alphaOnly) >= 8) {
+            $vowels = preg_match_all('/[aeiouy]/', $alphaOnly);
+            $vowelRatio = $vowels / strlen($alphaOnly);
+            if ($vowelRatio < 0.1) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     protected function silentSuccess(): Response
