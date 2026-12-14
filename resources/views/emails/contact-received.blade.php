@@ -28,7 +28,7 @@
           <tr>
             <td style="padding: 36px 36px 8px;">
               <p style="margin:0 0 18px; font-size:16px; line-height:1.65; color:#1F2A24;">
-                Merhaba <strong>{{ $contact->name }}</strong>,
+                Merhaba,
               </p>
               <p style="margin:0 0 16px; font-size:15.5px; line-height:1.7; color:#3F4A44;">
                 Bizimle iletişime geçtiğiniz için teşekkür ederiz. Talebiniz ekibimize iletildi.

@@ -29,7 +29,7 @@ class ContactPdfDownload extends Mailable
         return new Envelope(
             from: new Address($fromAddress, $fromName),
             replyTo: $replyTo ? [new Address($replyTo, $fromName)] : [],
-            to: [new Address($this->contact->email, $this->contact->name)],
+            to: [new Address($this->contact->email)],
             subject: '"Bilincinle Tanış" — PDF Dosyanız Hazır',
         );
     }
