@@ -77,50 +77,44 @@ class ContactMessageController extends Controller
     private function indexAll(Request $request, array $validStatuses, array $sourceCounts): View
     {
         $status = $request->string('status')->toString();
-        $page = $request->integer('page', 1);
+        $page = max(1, $request->integer('page', 1));
 
-        $cQ = DB::table('contact_messages')
-            ->select('id', 'created_at', DB::raw("'contact_message' as _type"));
-        $lQ = DB::table('corporate_leads')
-            ->select('id', 'created_at', DB::raw("'corporate_lead' as _type"));
+        $cQ = ContactMessage::query();
+        $lQ = CorporateLead::query();
 
         if ($status && array_key_exists($status, $validStatuses)) {
             $cQ->where('status', $status);
             $lQ->where('status', $status);
         }
 
-        $total = (clone $cQ)->count() + (clone $lQ)->count();
+        $totalContact = (clone $cQ)->count();
+        $totalCorp = (clone $lQ)->count();
+        $total = $totalContact + $totalCorp;
 
-        $rows = DB::query()
-            ->fromSub($cQ->unionAll($lQ), 'unified')
-            ->orderByDesc('created_at')
-            ->offset(($page - 1) * self::PER_PAGE)
-            ->limit(self::PER_PAGE)
-            ->get();
+        // Fetch both sets sorted by date, take enough to fill page
+        $offset = ($page - 1) * self::PER_PAGE;
+        $needed = $offset + self::PER_PAGE;
 
-        // Hydrate models
-        $contactIds = $rows->where('_type', 'contact_message')->pluck('id')->all();
-        $corpIds = $rows->where('_type', 'corporate_lead')->pluck('id')->all();
+        $contactRows = (clone $cQ)->orderByDesc('created_at')
+            ->limit($needed)->get()
+            ->map(function ($m) {
+                $m->_source = $m->isPdfRequest() ? 'pdf' : 'contact';
+                return $m;
+            });
 
-        $contacts = $contactIds ? ContactMessage::whereIn('id', $contactIds)->get()->keyBy('id') : collect();
-        $corps = $corpIds ? CorporateLead::whereIn('id', $corpIds)->get()->keyBy('id') : collect();
+        $corpRows = (clone $lQ)->orderByDesc('created_at')
+            ->limit($needed)->get()
+            ->map(function ($m) {
+                $m->_source = 'corporate';
+                return $m;
+            });
 
-        $ordered = $rows->map(function ($row) use ($contacts, $corps) {
-            if ($row->_type === 'contact_message') {
-                $model = $contacts->get($row->id);
-                if ($model) {
-                    $model->_source = $model->isPdfRequest() ? 'pdf' : 'contact';
-                }
-                return $model;
-            }
-            $model = $corps->get($row->id);
-            if ($model) {
-                $model->_source = 'corporate';
-            }
-            return $model;
-        })->filter();
+        $merged = $contactRows->concat($corpRows)
+            ->sortByDesc('created_at')
+            ->slice($offset, self::PER_PAGE)
+            ->values();
 
-        $items = new LengthAwarePaginator($ordered, $total, self::PER_PAGE, $page, [
+        $items = new LengthAwarePaginator($merged, $total, self::PER_PAGE, $page, [
             'path'  => $request->url(),
             'query' => $request->query(),
         ]);
