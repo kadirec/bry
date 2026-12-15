@@ -89,7 +89,7 @@
   </button>
 </div>
 
-<form id="bulk-form" action="{{ route('admin.contact-messages.bulk-delete') }}" method="POST">
+<form id="bulk-form" action="{{ route('admin.contact-messages.bulk-destroy') }}" method="POST">
   @csrf
   <div id="bulk-hidden-inputs"></div>
 </form>
