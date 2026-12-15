@@ -4,6 +4,7 @@
       ? \App\Models\ProductReview::pending()->count() : 0;
   $newContactCount = \Illuminate\Support\Facades\Schema::hasTable('contact_messages')
       ? \App\Models\ContactMessage::where('status','new')->count() : 0;
+  $totalNewInbox = $newContactCount + $newLeadsCount;
 @endphp
 
 <aside class="adm-sidebar">
@@ -68,13 +69,6 @@
     </a>
 
     <div class="adm-nav__group">CRM</div>
-    <a href="{{ route('admin.corporate-leads.index') }}" class="{{ request()->routeIs('admin.corporate-leads.*') ? 'is-active' : '' }}">
-      <svg class="adm-nav__ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="20" height="14" rx="2" ry="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/></svg>
-      <span class="adm-nav__label">Kurumsal Teklifler</span>
-      @if($newLeadsCount > 0)
-        <span class="adm-nav__badge">{{ $newLeadsCount }}</span>
-      @endif
-    </a>
     <a href="{{ route('admin.product-reviews.index') }}" class="{{ request()->routeIs('admin.product-reviews.*') ? 'is-active' : '' }}">
       <svg class="adm-nav__ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
       <span class="adm-nav__label">Değerlendirmeler</span>
@@ -82,11 +76,11 @@
         <span class="adm-nav__badge">{{ $pendingReviewsCount }}</span>
       @endif
     </a>
-    <a href="{{ route('admin.contact-messages.index') }}" class="{{ request()->routeIs('admin.contact-messages.*') ? 'is-active' : '' }}">
+    <a href="{{ route('admin.contact-messages.index') }}" class="{{ request()->routeIs('admin.contact-messages.*', 'admin.corporate-leads.*') ? 'is-active' : '' }}">
       <svg class="adm-nav__ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>
       <span class="adm-nav__label">İletişim Formları</span>
-      @if($newContactCount > 0)
-        <span class="adm-nav__badge">{{ $newContactCount }}</span>
+      @if($totalNewInbox > 0)
+        <span class="adm-nav__badge">{{ $totalNewInbox }}</span>
       @endif
     </a>
     <a href="#" class="is-disabled" aria-disabled="true">

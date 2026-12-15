@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Mail\ContactMessageReceived;
+use App\Mail\ContactNotifyAdmin;
 use App\Mail\ContactPdfDownload;
 use App\Models\ContactMessage;
 use App\Models\Setting;
@@ -79,7 +80,12 @@ class ContactMessageController extends Controller
             'pdf_token'     => $isPdf ? Str::random(48) : null,
         ]);
 
-        $this->sendAcknowledgement($message);
+        $ackSent = $this->sendAcknowledgement($message);
+
+        // Admin'e bildirimi sadece kullanıcı maili başarılı gittiyse gönder
+        if ($ackSent) {
+            $this->notifyAdmin($message);
+        }
 
         $title = $isPdf ? 'Bilgilerinizi Aldık' : 'Mesajınız İletildi';
         $body  = $isPdf
@@ -156,6 +162,41 @@ class ContactMessageController extends Controller
         return $message->isPdfRequest()
             ? new ContactPdfDownload($message)
             : new ContactMessageReceived($message);
+    }
+
+    /**
+     * Admin'e (info@) yeni form bildirimi gönderir.
+     */
+    protected function notifyAdmin(ContactMessage $message): void
+    {
+        $settings = Setting::allKeyed();
+
+        if (($settings['mail_enabled'] ?? '1') !== '1' || empty($settings['mail_from_address'])) {
+            return;
+        }
+
+        try {
+            $this->applyMailConfig($settings);
+
+            $adminEmail = $settings['email'] ?? $settings['mail_reply_to'] ?? $settings['mail_from_address'];
+
+            $mailable = new ContactNotifyAdmin($message);
+
+            $fromAddress = $settings['mail_from_address'];
+            $domain = substr(strrchr($fromAddress, '@'), 1);
+            if ($domain) {
+                $mailable->withSymfonyMessage(function (\Symfony\Component\Mime\Email $msg) use ($domain) {
+                    $msg->returnPath('noreply@' . $domain);
+                });
+            }
+
+            Mail::to($adminEmail)->send($mailable);
+        } catch (\Throwable $e) {
+            Log::warning('Admin notification mail failed', [
+                'contact_id' => $message->id,
+                'error'      => $e->getMessage(),
+            ]);
+        }
     }
 
     protected function applyMailConfig(array $settings): void

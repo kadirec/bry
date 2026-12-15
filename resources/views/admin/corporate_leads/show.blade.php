@@ -8,7 +8,7 @@
     <h1>{{ $lead->name }} <small style="color: var(--a-ink-mute); font-weight: 400;">— {{ $lead->company }}</small></h1>
     <div class="meta">{{ $lead->created_at->format('d.m.Y H:i') }} · #{{ $lead->id }}</div>
   </div>
-  <a class="adm-btn adm-btn--ghost" href="{{ route('admin.corporate-leads.index') }}">← Geri</a>
+  <a class="adm-btn adm-btn--ghost" href="{{ route('admin.contact-messages.index', ['source' => 'corporate']) }}">← Geri</a>
 </div>
 
 @if(session('status'))

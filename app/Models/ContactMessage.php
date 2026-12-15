@@ -57,6 +57,25 @@ class ContactMessage extends Model
             || str_starts_with((string) $this->source_label, 'BRY Metoduyla Tanış');
     }
 
+    public function scopePdfRequests($query)
+    {
+        return $query->where(function ($q) {
+            $q->where('source_url', 'like', '%/bry-metodu-ile-tanis%')
+              ->orWhere('source_label', 'like', 'BRY Metoduyla Tanış%');
+        });
+    }
+
+    public function scopeNonPdfRequests($query)
+    {
+        return $query->where(function ($q) {
+            $q->where('source_url', 'not like', '%/bry-metodu-ile-tanis%')
+              ->orWhereNull('source_url');
+        })->where(function ($q) {
+            $q->where('source_label', 'not like', 'BRY Metoduyla Tanış%')
+              ->orWhereNull('source_label');
+        });
+    }
+
     public function sourceDisplay(): string
     {
         if (!empty($this->source_label)) {

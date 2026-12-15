@@ -5,41 +5,160 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\ContactMessageController as PublicContactController;
 use App\Http\Controllers\Controller;
 use App\Models\ContactMessage;
+use App\Models\CorporateLead;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
 class ContactMessageController extends Controller
 {
+    private const PER_PAGE = 30;
+
+    private const SOURCE_LABELS = [
+        'all'       => 'Tümü',
+        'contact'   => 'İletişim Formları',
+        'corporate' => 'Kurumsal Teklifler',
+        'pdf'       => 'PDF Talepleri',
+    ];
+
     public function index(Request $request): View
     {
-        $query = ContactMessage::query();
+        $source = $request->string('source')->toString();
+        if (!array_key_exists($source, self::SOURCE_LABELS)) {
+            $source = 'all';
+        }
 
         $status = $request->string('status')->toString();
-        if ($status && array_key_exists($status, ContactMessage::STATUSES)) {
+        $validStatuses = ContactMessage::STATUSES; // Same keys as CorporateLead::STATUSES
+
+        $sourceCounts = $this->sourceCounts();
+
+        if ($source === 'all') {
+            return $this->indexAll($request, $validStatuses, $sourceCounts);
+        }
+
+        switch ($source) {
+            case 'contact':
+                $query = ContactMessage::nonPdfRequests();
+                $countQuery = ContactMessage::nonPdfRequests();
+                break;
+            case 'pdf':
+                $query = ContactMessage::pdfRequests();
+                $countQuery = ContactMessage::pdfRequests();
+                break;
+            case 'corporate':
+                $query = CorporateLead::query();
+                $countQuery = CorporateLead::query();
+                break;
+        }
+
+        if ($status && array_key_exists($status, $validStatuses)) {
             $query->where('status', $status);
         }
 
-        // ?type=pdf sadece "Bilincinle Tanış" PDF taleplerini gösterir
-        $type = $request->string('type')->toString();
-        if ($type === 'pdf') {
-            $query->where(function ($q) {
-                $q->where('source_url', 'like', '%/bry-metodu-ile-tanis%')
-                  ->orWhere('source_label', 'like', 'BRY Metoduyla Tanış%');
-            });
-        }
-
-        $messages = $query->orderByDesc('created_at')->paginate(30)->withQueryString();
+        $items = $query->orderByDesc('created_at')->paginate(self::PER_PAGE)->withQueryString();
+        $statusCounts = $countQuery->selectRaw('status, count(*) as c')
+            ->groupBy('status')->pluck('c', 'status')->all();
 
         return view('admin.contact_messages.index', [
-            'messages'     => $messages,
-            'statuses'     => ContactMessage::STATUSES,
+            'items'        => $items,
+            'source'       => $source,
+            'sourceLabels' => self::SOURCE_LABELS,
+            'sourceCounts' => $sourceCounts,
+            'statuses'     => $validStatuses,
             'activeStatus' => $status,
-            'activeType'   => $type,
-            'counts'       => ContactMessage::selectRaw('status, count(*) as c')
-                ->groupBy('status')->pluck('c', 'status')->all(),
+            'statusCounts' => $statusCounts,
+            'pdfStats'     => $source === 'pdf' ? $this->pdfStats() : null,
+        ]);
+    }
+
+    private function indexAll(Request $request, array $validStatuses, array $sourceCounts): View
+    {
+        $status = $request->string('status')->toString();
+        $page = $request->integer('page', 1);
+
+        $cQ = DB::table('contact_messages')
+            ->select('id', 'created_at', DB::raw("'contact_message' as _type"));
+        $lQ = DB::table('corporate_leads')
+            ->select('id', 'created_at', DB::raw("'corporate_lead' as _type"));
+
+        if ($status && array_key_exists($status, $validStatuses)) {
+            $cQ->where('status', $status);
+            $lQ->where('status', $status);
+        }
+
+        $total = (clone $cQ)->count() + (clone $lQ)->count();
+
+        $rows = DB::query()
+            ->fromSub($cQ->unionAll($lQ), 'unified')
+            ->orderByDesc('created_at')
+            ->offset(($page - 1) * self::PER_PAGE)
+            ->limit(self::PER_PAGE)
+            ->get();
+
+        // Hydrate models
+        $contactIds = $rows->where('_type', 'contact_message')->pluck('id')->all();
+        $corpIds = $rows->where('_type', 'corporate_lead')->pluck('id')->all();
+
+        $contacts = $contactIds ? ContactMessage::whereIn('id', $contactIds)->get()->keyBy('id') : collect();
+        $corps = $corpIds ? CorporateLead::whereIn('id', $corpIds)->get()->keyBy('id') : collect();
+
+        $ordered = $rows->map(function ($row) use ($contacts, $corps) {
+            if ($row->_type === 'contact_message') {
+                $model = $contacts->get($row->id);
+                if ($model) {
+                    $model->_source = $model->isPdfRequest() ? 'pdf' : 'contact';
+                }
+                return $model;
+            }
+            $model = $corps->get($row->id);
+            if ($model) {
+                $model->_source = 'corporate';
+            }
+            return $model;
+        })->filter();
+
+        $items = new LengthAwarePaginator($ordered, $total, self::PER_PAGE, $page, [
+            'path'  => $request->url(),
+            'query' => $request->query(),
+        ]);
+
+        // Combined status counts
+        $cCounts = ContactMessage::selectRaw('status, count(*) as c')
+            ->groupBy('status')->pluck('c', 'status')->all();
+        $lCounts = CorporateLead::selectRaw('status, count(*) as c')
+            ->groupBy('status')->pluck('c', 'status')->all();
+        $statusCounts = [];
+        foreach ($validStatuses as $key => $label) {
+            $statusCounts[$key] = ($cCounts[$key] ?? 0) + ($lCounts[$key] ?? 0);
+        }
+
+        return view('admin.contact_messages.index', [
+            'items'        => $items,
+            'source'       => 'all',
+            'sourceLabels' => self::SOURCE_LABELS,
+            'sourceCounts' => $sourceCounts,
+            'statuses'     => $validStatuses,
+            'activeStatus' => $status,
+            'statusCounts' => $statusCounts,
             'pdfStats'     => $this->pdfStats(),
         ]);
+    }
+
+    private function sourceCounts(): array
+    {
+        $pdfCount = ContactMessage::pdfRequests()->count();
+        $contactCount = ContactMessage::nonPdfRequests()->count();
+        $corporateCount = CorporateLead::count();
+
+        return [
+            'all'       => $contactCount + $pdfCount + $corporateCount,
+            'contact'   => $contactCount,
+            'corporate' => $corporateCount,
+            'pdf'       => $pdfCount,
+        ];
     }
 
     public function show(ContactMessage $contactMessage): View
@@ -62,9 +181,6 @@ class ContactMessageController extends Controller
             ->with('status', 'Mesaj güncellendi.');
     }
 
-    /**
-     * Mail'i (özellikle PDF gönderimini) tekrar dener.
-     */
     public function resend(ContactMessage $contactMessage, PublicContactController $public): RedirectResponse
     {
         $ok = $public->sendAcknowledgement($contactMessage);
@@ -82,15 +198,9 @@ class ContactMessageController extends Controller
             ->with('status', 'Mesaj silindi.');
     }
 
-    /**
-     * "Bilincinle Tanış" PDF talepleri için özet raporlama.
-     */
     protected function pdfStats(): array
     {
-        $base = ContactMessage::query()->where(function ($q) {
-            $q->where('source_url', 'like', '%/bry-metodu-ile-tanis%')
-              ->orWhere('source_label', 'like', 'BRY Metoduyla Tanış%');
-        });
+        $base = ContactMessage::pdfRequests();
 
         return [
             'total'      => (clone $base)->count(),

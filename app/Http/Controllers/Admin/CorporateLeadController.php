@@ -10,25 +10,9 @@ use Illuminate\View\View;
 
 class CorporateLeadController extends Controller
 {
-    public function index(Request $request): View
+    public function index(): RedirectResponse
     {
-        $query = CorporateLead::query();
-
-        if ($status = $request->string('status')->toString()) {
-            if (array_key_exists($status, CorporateLead::STATUSES)) {
-                $query->where('status', $status);
-            }
-        }
-
-        $leads = $query->orderByDesc('created_at')->paginate(30)->withQueryString();
-
-        return view('admin.corporate_leads.index', [
-            'leads'       => $leads,
-            'statuses'    => CorporateLead::STATUSES,
-            'activeStatus' => $status,
-            'counts'      => CorporateLead::selectRaw('status, count(*) as c')
-                ->groupBy('status')->pluck('c', 'status')->all(),
-        ]);
+        return redirect()->route('admin.contact-messages.index', ['source' => 'corporate']);
     }
 
     public function show(CorporateLead $corporateLead): View
@@ -54,7 +38,7 @@ class CorporateLeadController extends Controller
     public function destroy(CorporateLead $corporateLead): RedirectResponse
     {
         $corporateLead->delete();
-        return redirect()->route('admin.corporate-leads.index')
+        return redirect()->route('admin.contact-messages.index', ['source' => 'corporate'])
             ->with('status', 'Kayıt silindi.');
     }
 }
