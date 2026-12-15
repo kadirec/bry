@@ -95,6 +95,7 @@ Route::prefix('admin')->name('admin.')->group(function () {
 
         // İletişim Formları
         Route::get('contact-messages',                          [\App\Http\Controllers\Admin\ContactMessageController::class, 'index'])->name('contact-messages.index');
+        Route::post('contact-messages/bulk-delete',             [\App\Http\Controllers\Admin\ContactMessageController::class, 'bulkDestroy'])->name('contact-messages.bulk-destroy');
         Route::get('contact-messages/{contactMessage}',         [\App\Http\Controllers\Admin\ContactMessageController::class, 'show'])->name('contact-messages.show');
         Route::patch('contact-messages/{contactMessage}',       [\App\Http\Controllers\Admin\ContactMessageController::class, 'update'])->name('contact-messages.update');
         Route::post('contact-messages/{contactMessage}/resend', [\App\Http\Controllers\Admin\ContactMessageController::class, 'resend'])->name('contact-messages.resend');

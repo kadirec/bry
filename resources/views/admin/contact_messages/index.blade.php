@@ -29,8 +29,7 @@
       $params = $key === 'all' ? [] : ['source' => $key];
     @endphp
     <a href="{{ route('admin.contact-messages.index', $params) }}"
-       class="adm-btn adm-btn--{{ $isActive ? '' : 'ghost' }} adm-btn--sm"
-       style="{{ $isActive ? '' : '' }}">
+       class="adm-btn adm-btn--{{ $isActive ? '' : 'ghost' }} adm-btn--sm">
       {{ $label }} ({{ $sourceCounts[$key] ?? 0 }})
     </a>
   @endforeach
@@ -79,12 +78,29 @@
   </div>
 @endif
 
+{{-- Toplu İşlem Barı --}}
+<div id="bulk-bar" style="display:none; position:sticky; top:0; z-index:50; background:#3B2568; color:#fff; padding:10px 18px; border-radius:10px; margin-bottom:12px; align-items:center; gap:14px; flex-wrap:wrap;">
+  <span id="bulk-count" style="font-size:14px; font-weight:600;"></span>
+  <button type="button" id="bulk-delete-btn" style="background:#DC2626; color:#fff; border:none; padding:7px 18px; border-radius:8px; font-size:13px; font-weight:600; cursor:pointer;">
+    Secilenleri Sil
+  </button>
+  <button type="button" id="bulk-cancel-btn" style="background:transparent; color:#fff; border:1px solid rgba(255,255,255,0.3); padding:7px 14px; border-radius:8px; font-size:13px; cursor:pointer;">
+    Vazgec
+  </button>
+</div>
+
+<form id="bulk-form" action="{{ route('admin.contact-messages.bulk-delete') }}" method="POST">
+  @csrf
+  <div id="bulk-hidden-inputs"></div>
+</form>
+
 {{-- Tablo --}}
 @if($source === 'corporate')
   {{-- Kurumsal Teklifler Tablosu --}}
-  <table class="adm-table">
+  <table class="adm-table" id="inbox-table">
     <thead>
       <tr>
+        <th style="width:36px;"><input type="checkbox" id="select-all" title="Tümünü seç"></th>
         <th>Tarih</th>
         <th>Ad Soyad</th>
         <th>Kurum</th>
@@ -97,6 +113,7 @@
     <tbody>
       @forelse($items as $item)
         <tr>
+          <td><input type="checkbox" class="row-cb" value="corporate:{{ $item->id }}"></td>
           <td class="muted" style="white-space: nowrap;">{{ $item->created_at->format('d.m.Y') }}<br><small>{{ $item->created_at->format('H:i') }}</small></td>
           <td><strong>{{ $item->name }}</strong></td>
           <td>{{ $item->company }}</td>
@@ -119,23 +136,20 @@
           </td>
           <td class="actions">
             <a class="adm-btn adm-btn--ghost adm-btn--sm" href="{{ route('admin.corporate-leads.show', $item) }}">Aç</a>
-            <form action="{{ route('admin.corporate-leads.destroy', $item) }}" method="POST" style="display:inline;" onsubmit="return confirm('Silmek istediğine emin misin?');">
-              @csrf @method('DELETE')
-              <button class="adm-btn adm-btn--danger adm-btn--sm" type="submit">Sil</button>
-            </form>
           </td>
         </tr>
       @empty
-        <tr><td colspan="7" class="muted">Henüz kurumsal teklif talebi gelmedi.</td></tr>
+        <tr><td colspan="8" class="muted">Henüz kurumsal teklif talebi gelmedi.</td></tr>
       @endforelse
     </tbody>
   </table>
 
 @elseif($source === 'all')
   {{-- Birleşik Tablo (Tümü) --}}
-  <table class="adm-table">
+  <table class="adm-table" id="inbox-table">
     <thead>
       <tr>
+        <th style="width:36px;"><input type="checkbox" id="select-all" title="Tümünü seç"></th>
         <th>Tarih</th>
         <th>Tür</th>
         <th>Ad Soyad</th>
@@ -150,6 +164,7 @@
         @php
           $isCorporate = ($item->_source ?? '') === 'corporate';
           $isPdf = ($item->_source ?? '') === 'pdf';
+          $cbValue = $isCorporate ? 'corporate:' . $item->id : 'contact:' . $item->id;
 
           $typeLabels = [
             'contact'   => ['text' => 'İletişim',  'bg' => '#E8EDFA', 'fg' => '#2D4A8C'],
@@ -167,6 +182,7 @@
           $s = $statusStyles[$item->status] ?? $statusStyles['new'];
         @endphp
         <tr>
+          <td><input type="checkbox" class="row-cb" value="{{ $cbValue }}"></td>
           <td class="muted" style="white-space: nowrap;">{{ $item->created_at->format('d.m.Y') }}<br><small>{{ $item->created_at->format('H:i') }}</small></td>
           <td>
             <span style="display:inline-block; padding:3px 10px; background:{{ $t['bg'] }}; color:{{ $t['fg'] }}; border-radius:999px; font-size:11px; white-space:nowrap;">{{ $t['text'] }}</span>
@@ -195,30 +211,23 @@
           <td class="actions">
             @if($isCorporate)
               <a class="adm-btn adm-btn--ghost adm-btn--sm" href="{{ route('admin.corporate-leads.show', $item) }}">Aç</a>
-              <form action="{{ route('admin.corporate-leads.destroy', $item) }}" method="POST" style="display:inline;" onsubmit="return confirm('Silmek istediğine emin misin?');">
-                @csrf @method('DELETE')
-                <button class="adm-btn adm-btn--danger adm-btn--sm" type="submit">Sil</button>
-              </form>
             @else
               <a class="adm-btn adm-btn--ghost adm-btn--sm" href="{{ route('admin.contact-messages.show', $item) }}">Aç</a>
-              <form action="{{ route('admin.contact-messages.destroy', $item) }}" method="POST" style="display:inline;" onsubmit="return confirm('Silmek istediğine emin misin?');">
-                @csrf @method('DELETE')
-                <button class="adm-btn adm-btn--danger adm-btn--sm" type="submit">Sil</button>
-              </form>
             @endif
           </td>
         </tr>
       @empty
-        <tr><td colspan="7" class="muted">Henüz kayıt yok.</td></tr>
+        <tr><td colspan="8" class="muted">Henüz kayıt yok.</td></tr>
       @endforelse
     </tbody>
   </table>
 
 @else
   {{-- İletişim Formları / PDF Tablosu --}}
-  <table class="adm-table">
+  <table class="adm-table" id="inbox-table">
     <thead>
       <tr>
+        <th style="width:36px;"><input type="checkbox" id="select-all" title="Tümünü seç"></th>
         <th>Tarih</th>
         <th>Ad Soyad</th>
         <th>İletişim</th>
@@ -234,6 +243,7 @@
     <tbody>
       @forelse($items as $msg)
         <tr>
+          <td><input type="checkbox" class="row-cb" value="contact:{{ $msg->id }}"></td>
           <td class="muted" style="white-space: nowrap;">{{ $msg->created_at->format('d.m.Y') }}<br><small>{{ $msg->created_at->format('H:i') }}</small></td>
           <td><strong>{{ $msg->name }}</strong></td>
           <td>
@@ -295,14 +305,10 @@
           </td>
           <td class="actions">
             <a class="adm-btn adm-btn--ghost adm-btn--sm" href="{{ route('admin.contact-messages.show', $msg) }}">Aç</a>
-            <form action="{{ route('admin.contact-messages.destroy', $msg) }}" method="POST" style="display:inline;" onsubmit="return confirm('Silmek istediğine emin misin?');">
-              @csrf @method('DELETE')
-              <button class="adm-btn adm-btn--danger adm-btn--sm" type="submit">Sil</button>
-            </form>
           </td>
         </tr>
       @empty
-        <tr><td colspan="{{ $source === 'pdf' ? 8 : 7 }}" class="muted">Henüz mesaj yok.</td></tr>
+        <tr><td colspan="{{ $source === 'pdf' ? 9 : 8 }}" class="muted">Henüz mesaj yok.</td></tr>
       @endforelse
     </tbody>
   </table>
@@ -311,4 +317,70 @@
 <div style="margin-top: 16px;">
   {{ $items->links() }}
 </div>
+
+<script>
+(function() {
+  const selectAll = document.getElementById('select-all');
+  const bulkBar   = document.getElementById('bulk-bar');
+  const bulkCount = document.getElementById('bulk-count');
+  const bulkForm  = document.getElementById('bulk-form');
+  const bulkInputs = document.getElementById('bulk-hidden-inputs');
+
+  if (!selectAll) return;
+
+  function getCheckboxes() {
+    return document.querySelectorAll('.row-cb');
+  }
+
+  function getChecked() {
+    return document.querySelectorAll('.row-cb:checked');
+  }
+
+  function updateBar() {
+    const checked = getChecked();
+    const count = checked.length;
+    if (count > 0) {
+      bulkBar.style.display = 'flex';
+      bulkCount.textContent = count + ' kayıt seçildi';
+    } else {
+      bulkBar.style.display = 'none';
+    }
+    // Update select-all state
+    const all = getCheckboxes();
+    selectAll.checked = all.length > 0 && checked.length === all.length;
+    selectAll.indeterminate = checked.length > 0 && checked.length < all.length;
+  }
+
+  selectAll.addEventListener('change', function() {
+    getCheckboxes().forEach(function(cb) { cb.checked = selectAll.checked; });
+    updateBar();
+  });
+
+  document.getElementById('inbox-table').addEventListener('change', function(e) {
+    if (e.target.classList.contains('row-cb')) updateBar();
+  });
+
+  document.getElementById('bulk-cancel-btn').addEventListener('click', function() {
+    selectAll.checked = false;
+    getCheckboxes().forEach(function(cb) { cb.checked = false; });
+    updateBar();
+  });
+
+  document.getElementById('bulk-delete-btn').addEventListener('click', function() {
+    const checked = getChecked();
+    if (checked.length === 0) return;
+    if (!confirm(checked.length + ' kayıt silinecek. Emin misiniz?')) return;
+
+    bulkInputs.innerHTML = '';
+    checked.forEach(function(cb) {
+      var input = document.createElement('input');
+      input.type = 'hidden';
+      input.name = 'ids[]';
+      input.value = cb.value;
+      bulkInputs.appendChild(input);
+    });
+    bulkForm.submit();
+  });
+})();
+</script>
 @endsection

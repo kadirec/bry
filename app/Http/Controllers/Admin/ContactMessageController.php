@@ -161,6 +161,38 @@ class ContactMessageController extends Controller
         ];
     }
 
+    public function bulkDestroy(Request $request): RedirectResponse
+    {
+        $ids = $request->input('ids', []);
+
+        if (empty($ids)) {
+            return redirect()->back()->with('status', 'Silinecek kayıt seçilmedi.');
+        }
+
+        $contactIds = [];
+        $corporateIds = [];
+
+        foreach ($ids as $entry) {
+            [$type, $id] = explode(':', $entry, 2);
+            if ($type === 'contact') {
+                $contactIds[] = (int) $id;
+            } elseif ($type === 'corporate') {
+                $corporateIds[] = (int) $id;
+            }
+        }
+
+        $deleted = 0;
+
+        if ($contactIds) {
+            $deleted += ContactMessage::whereIn('id', $contactIds)->delete();
+        }
+        if ($corporateIds) {
+            $deleted += CorporateLead::whereIn('id', $corporateIds)->delete();
+        }
+
+        return redirect()->back()->with('status', "{$deleted} kayıt silindi.");
+    }
+
     public function show(ContactMessage $contactMessage): View
     {
         return view('admin.contact_messages.show', [
